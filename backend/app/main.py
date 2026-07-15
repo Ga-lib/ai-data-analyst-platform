@@ -1,10 +1,10 @@
 from contextlib import asynccontextmanager
-from app.api.v1.deps import get_current_user
-from fastapi import Depends
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.datasets import router as datasets_router
 from app.core.config import get_settings
 from app.core.database import close_db, init_db
 
@@ -36,6 +36,7 @@ app.add_middleware(
 )
 
 app.include_router(auth_router, prefix="/api/v1")
+app.include_router(datasets_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["Health"])
@@ -56,8 +57,3 @@ async def db_health_check():
     doc = test_ref.get()
 
     return {"firestore_connected": doc.exists, "data": doc.to_dict()}
-
-
-@app.get("/api/v1/me", tags=["Health"])
-async def read_current_user(current_user: dict = Depends(get_current_user)):
-    return {"email": current_user["email"], "full_name": current_user["full_name"]}

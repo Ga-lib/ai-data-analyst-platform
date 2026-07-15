@@ -1,0 +1,95 @@
+import os
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
+
+from app.api.v1.deps import get_current_user
+from app.core.config import get_settings
+from app.models.dataset import Dataset, DatasetStatus
+from app.repositories.dataset_repository import DatasetRepository
+from app.schemas.dataset import DatasetListItem, DatasetResponse
+from app.utils.data_profiling import load_dataframe, profile_dataframe
+from app.utils.file_validation import validate_upload_file
+
+router = APIRouter(prefix="/datasets", tags=["Datasets"])
+settings = get_settings()
+
+
+@router.post("/upload", response_model=DatasetResponse, status_code=status.HTTP_201_CREATED)
+async def upload_dataset(
+    file: UploadFile,
+    current_user: dict = Depends(get_current_user),
+):
+    file_type = validate_upload_file(file)
+
+    contents = await file.read()
+    file_size_mb = len(contents) / (1024 * 1024)
+
+    if file_size_mb > settings.MAX_UPLOAD_SIZE_MB:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File exceeds max size of {settings.MAX_UPLOAD_SIZE_MB}MB.",
+        )
+
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    stored_filename = f"{uuid.uuid4()}_{file.filename}"
+    storage_path = os.path.join(settings.UPLOAD_DIR, stored_filename)
+
+    with open(storage_path, "wb") as f:
+        f.write(contents)
+
+    try:
+        df = load_dataframe(storage_path, file_type)
+        columns = profile_dataframe(df)
+    except Exception as e:
+        os.remove(storage_path)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not parse file: {str(e)}",
+        )
+
+    dataset = Dataset(
+        user_id=current_user["id"],
+        original_filename=file.filename,
+        storage_path=storage_path,
+        file_type=file_type,
+        file_size_bytes=len(contents),
+        row_count=len(df),
+        column_count=len(df.columns),
+        columns=columns,
+        status=DatasetStatus.READY,
+    )
+
+    repo = DatasetRepository()
+    dataset_id = repo.create(dataset)
+
+    return DatasetResponse(
+        id=dataset_id,
+        original_filename=dataset.original_filename,
+        file_type=dataset.file_type,
+        file_size_bytes=dataset.file_size_bytes,
+        row_count=dataset.row_count,
+        column_count=dataset.column_count,
+        columns=dataset.columns,
+        status=dataset.status,
+        created_at=dataset.created_at.isoformat(),
+    )
+
+
+@router.get("", response_model=list[DatasetListItem])
+async def list_datasets(current_user: dict = Depends(get_current_user)):
+    repo = DatasetRepository()
+    datasets = repo.list_by_user(current_user["id"])
+
+    return [
+        DatasetListItem(
+            id=d["id"],
+            original_filename=d["original_filename"],
+            file_type=d["file_type"],
+            row_count=d["row_count"],
+            column_count=d["column_count"],
+            status=d["status"],
+            created_at=d["created_at"].isoformat() if hasattr(d["created_at"], "isoformat") else str(d["created_at"]),
+        )
+        for d in datasets
+    ]
