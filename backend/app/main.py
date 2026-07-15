@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.auth import router as auth_router
 from app.core.config import get_settings
 from app.core.database import close_db, init_db
 
@@ -33,6 +34,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_router, prefix="/api/v1")
+
 
 @app.get("/health", tags=["Health"])
 async def health_check():
@@ -44,10 +47,6 @@ async def health_check():
 
 @app.get("/health/db", tags=["Health"])
 async def db_health_check():
-    """
-    Writes a test document to Firestore and reads it back,
-    proving the full connection chain works end to end.
-    """
     from app.core.database import get_db
 
     db = get_db()
