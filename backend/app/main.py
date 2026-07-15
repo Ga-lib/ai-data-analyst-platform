@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
-
+from app.api.v1.deps import get_current_user
+from fastapi import Depends
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -55,3 +56,8 @@ async def db_health_check():
     doc = test_ref.get()
 
     return {"firestore_connected": doc.exists, "data": doc.to_dict()}
+
+
+@app.get("/api/v1/me", tags=["Health"])
+async def read_current_user(current_user: dict = Depends(get_current_user)):
+    return {"email": current_user["email"], "full_name": current_user["full_name"]}
