@@ -49,3 +49,6 @@ backend/storage/reports/*
 
 # Docker
 *.pid
+
+# Firebase credentials (NEVER commit)
+backend/firebase-credentials.json

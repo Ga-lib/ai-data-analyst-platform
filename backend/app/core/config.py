@@ -10,9 +10,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # ── MongoDB ──────────────────────────────
-    MONGODB_URI: str
-    MONGODB_DB_NAME: str = "ai_data_analyst"
+    # ── Firebase Firestore ────────────────────
+    FIREBASE_CREDENTIALS_PATH: str
+    FIREBASE_PROJECT_ID: str
 
     # ── Authentication ───────────────────────
     JWT_SECRET_KEY: str
