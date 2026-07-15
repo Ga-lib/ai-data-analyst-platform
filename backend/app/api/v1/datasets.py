@@ -10,6 +10,7 @@ from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.dataset import DatasetListItem, DatasetResponse
 from app.utils.data_profiling import load_dataframe, profile_dataframe
 from app.utils.file_validation import validate_upload_file
+from app.agents.data_understanding_agent import run_data_understanding_agent
 
 router = APIRouter(prefix="/datasets", tags=["Datasets"])
 settings = get_settings()
@@ -93,3 +94,40 @@ async def list_datasets(current_user: dict = Depends(get_current_user)):
         )
         for d in datasets
     ]
+
+
+@router.get("/{dataset_id}/understand", tags=["Datasets"])
+async def understand_dataset(
+    dataset_id: str,
+    current_user: dict = Depends(get_current_user),
+):
+    repo = DatasetRepository()
+    dataset = repo.get_by_id(dataset_id)
+
+    if dataset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dataset not found.")
+
+    if dataset["user_id"] != current_user["id"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your dataset.")
+
+    summary = run_data_understanding_agent(
+        row_count=dataset["row_count"],
+        columns=dataset["columns"],
+    )
+
+    return {"dataset_id": dataset_id, "summary": summary}
+    
+    
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
