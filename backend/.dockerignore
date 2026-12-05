@@ -1,0 +1,9 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+firebase-credentials.json
+storage/
+tests/
+.pytest_cache/
