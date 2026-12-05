@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     # ── Groq (LLM API) ───────────────────────
     GROQ_API_KEY: str
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
 
     # ── App config ────────────────────────────
     ENVIRONMENT: str = "development"

@@ -14,4 +14,4 @@ def get_groq_client() -> Groq:
     return _groq_client
 
 
-GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_MODEL = settings.GROQ_MODEL

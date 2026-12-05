@@ -143,6 +143,7 @@ async def analyze_dataset(
         "cleaning_recommendations": None,
         "eda_stats": None,
         "eda_summary": None,
+        "charts": None,
         "errors": [],
     }
 
@@ -154,6 +155,7 @@ async def analyze_dataset(
         "cleaning_recommendations": result["cleaning_recommendations"],
         "eda_stats": result["eda_stats"],
         "eda_summary": result["eda_summary"],
+        "charts": result["charts"],
         "errors": result["errors"],
     }
     
