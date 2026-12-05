@@ -1,145 +1,75 @@
-# Database Schema Design (MongoDB)
+# Database Schema (Firebase Firestore)
 
-## Why MongoDB (not PostgreSQL)
-This platform ingests semi-structured, variable-shape data (arbitrary CSV/Excel columns, 
-AI-generated insights of varying structure, agent execution logs). MongoDB's document 
-model avoids the schema rigidity of relational tables for this kind of variable, 
-nested data, while still allowing structured querying via indexes.
-
-## Modeling Principle: Embed vs. Reference
-- **Embed** when data is small, bounded, and always accessed together with its parent.
-- **Reference** when data is large, grows unbounded, or needs independent querying.
+The platform uses Firebase Firestore, a NoSQL document database. Each
+collection below holds one document per record. Document IDs are generated
+by Firestore. Access goes through the repository classes in
+`backend/app/repositories/`, and every query is scoped by `user_id`.
 
 ## Collections
 
-### `users`
-```json
-{
-  "_id": "ObjectId",
-  "email": "string (unique, indexed)",
-  "hashed_password": "string (bcrypt)",
-  "full_name": "string",
-  "created_at": "datetime",
-  "updated_at": "datetime"
-}
+### users
+| Field | Type | Notes |
+|---|---|---|
+| email | string | Unique, checked in code on register |
+| hashed_password | string | bcrypt hash, never the raw password |
+| full_name | string | |
+| created_at, updated_at | timestamp | |
+
+### datasets
+| Field | Type | Notes |
+|---|---|---|
+| user_id | string | Owner |
+| filename | string | Original file name |
+| storage_path | string | Local path of the saved upload |
+| file_type | string | csv, xlsx or xls |
+| status | string | Upload and processing state |
+| row_count | number | |
+| columns | array of maps | Name, detected type, null count, unique count |
+| created_at, updated_at | timestamp | |
+
+Columns are embedded in the dataset document because they are always read
+together with it and never queried alone.
+
+### analyses
+One document per run of the multi-agent pipeline.
+
+| Field | Type | Notes |
+|---|---|---|
+| dataset_id, user_id | string | References and owner |
+| status | string | |
+| understanding_summary | string | From the understanding agent |
+| cleaning_recommendations | array | From the cleaning agent |
+| eda_stats_json | string | Statistics computed with pandas |
+| eda_summary | string | Plain-English narration of the stats |
+| charts | array of maps | Chart specs as JSON |
+| insights | array of maps | category, title, description, severity |
+| agent_logs | array of maps | Execution timeline per agent |
+| errors | array | Errors from failed agent steps |
+| created_at, completed_at | timestamp | |
+
+### conversations
+Chat threads for asking questions about one dataset.
+
+| Field | Type | Notes |
+|---|---|---|
+| dataset_id, user_id | string | |
+| messages | array of maps | role, content, timestamp, and for answers the code |
+| created_at, updated_at | timestamp | |
+
+New messages are appended with `ArrayUnion`.
+
+## Relationships
+
 ```
-**Indexes:** unique index on `email`
-
----
-
-### `datasets`
-```json
-{
-  "_id": "ObjectId",
-  "user_id": "ObjectId (ref -> users, indexed)",
-  "original_filename": "string",
-  "storage_path": "string",
-  "file_type": "enum: csv | xlsx | xls",
-  "file_size_bytes": "int",
-  "row_count": "int",
-  "column_count": "int",
-  "columns": [
-    {
-      "name": "string",
-      "detected_type": "enum: numerical | categorical | datetime | text | boolean",
-      "null_count": "int",
-      "unique_count": "int"
-    }
-  ],
-  "status": "enum: uploaded | analyzing | ready | failed",
-  "created_at": "datetime",
-  "updated_at": "datetime"
-}
+users 1 --- * datasets 1 --- * analyses
+                  |
+                  +--- * conversations
 ```
-**Indexes:** `user_id`, compound `(user_id, created_at)` for "recent uploads" queries
 
----
-
-### `analyses`
-```json
-{
-  "_id": "ObjectId",
-  "dataset_id": "ObjectId (ref -> datasets, indexed)",
-  "user_id": "ObjectId (ref -> users, indexed)",
-  "status": "enum: pending | running | completed | failed",
-  "agent_logs": [
-    {
-      "agent_name": "string",
-      "status": "enum: pending | running | completed | failed",
-      "started_at": "datetime",
-      "completed_at": "datetime",
-      "output_summary": "string",
-      "error_message": "string | null"
-    }
-  ],
-  "insights": [
-    {
-      "category": "enum: cleaning | eda | business | prediction | anomaly",
-      "title": "string",
-      "description": "string",
-      "severity": "enum: info | warning | critical",
-      "generated_at": "datetime"
-    }
-  ],
-  "charts": [
-    {
-      "chart_type": "string",
-      "title": "string",
-      "config_json": "object (Plotly/Recharts config)"
-    }
-  ],
-  "created_at": "datetime",
-  "completed_at": "datetime | null"
-}
-```
-**Indexes:** `dataset_id`, `user_id`, compound `(user_id, created_at)`
-
----
-
-### `conversations`
-```json
-{
-  "_id": "ObjectId",
-  "dataset_id": "ObjectId (ref -> datasets, indexed)",
-  "user_id": "ObjectId (ref -> users, indexed)",
-  "messages": [
-    {
-      "role": "enum: user | assistant",
-      "content": "string",
-      "timestamp": "datetime"
-    }
-  ],
-  "created_at": "datetime",
-  "updated_at": "datetime"
-}
-```
-**Indexes:** `dataset_id`, `user_id`
-
----
-
-### `reports`
-```json
-{
-  "_id": "ObjectId",
-  "analysis_id": "ObjectId (ref -> analyses, indexed)",
-  "user_id": "ObjectId (ref -> users, indexed)",
-  "format": "enum: pdf | xlsx | csv | markdown",
-  "storage_path": "string",
-  "file_size_bytes": "int",
-  "created_at": "datetime"
-}
-```
-**Indexes:** `analysis_id`, `user_id`
-
-## Indexing Strategy Summary
-| Collection | Indexes |
-|---|---|
-| users | `email` (unique) |
-| datasets | `user_id`, `(user_id, created_at)` |
-| analyses | `dataset_id`, `user_id`, `(user_id, created_at)` |
-| conversations | `dataset_id`, `user_id` |
-| reports | `analysis_id`, `user_id` |
-
-Indexes are created programmatically via Beanie model `Settings` classes 
-(see `backend/app/models/`), not via manual migration scripts — this is 
-standard practice for MongoDB ODMs.
+## Notes
+- Ownership: each route compares the document's `user_id` with the logged-in
+  user and returns 403 on a mismatch. The database is only accessed from the
+  backend through the Admin SDK.
+- Sorting: lists are sorted in Python after filtering by `user_id`. This avoids
+  needing a Firestore composite index.
+- Secrets: the service-account JSON stays out of git (see `.env.example`).
