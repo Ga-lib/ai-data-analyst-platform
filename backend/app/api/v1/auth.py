@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.api.v1.deps import get_current_user
 
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User
@@ -50,3 +52,13 @@ async def login(payload: LoginRequest):
 
     access_token = create_access_token(subject=user_id)
     return TokenResponse(access_token=access_token)
+
+
+@router.get("/me", response_model=UserResponse)
+async def me(current_user: dict = Depends(get_current_user)):
+    """Returns the logged-in user (used by the frontend to restore a session)."""
+    return UserResponse(
+        id=current_user["id"],
+        email=current_user["email"],
+        full_name=current_user["full_name"],
+    )
