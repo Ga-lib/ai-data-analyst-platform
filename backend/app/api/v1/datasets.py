@@ -1,6 +1,4 @@
 import json
-import os
-import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
@@ -10,6 +8,7 @@ from app.core.config import get_settings
 from app.models.dataset import Dataset, DatasetStatus
 from app.repositories.dataset_repository import DatasetRepository
 from app.schemas.dataset import DatasetListItem, DatasetResponse
+from app.core.storage import delete_upload, save_upload
 from app.utils.data_profiling import load_dataframe, profile_dataframe
 from app.utils.file_validation import validate_upload_file
 from app.agents.data_understanding_agent import run_data_understanding_agent
@@ -37,18 +36,13 @@ async def upload_dataset(
             detail=f"File exceeds max size of {settings.MAX_UPLOAD_SIZE_MB}MB.",
         )
 
-    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    stored_filename = f"{uuid.uuid4()}_{file.filename}"
-    storage_path = os.path.join(settings.UPLOAD_DIR, stored_filename)
-
-    with open(storage_path, "wb") as f:
-        f.write(contents)
+    storage_path = save_upload(file.filename, contents)
 
     try:
         df = load_dataframe(storage_path, file_type)
         columns = profile_dataframe(df)
     except Exception as e:
-        os.remove(storage_path)
+        delete_upload(storage_path)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Could not parse file: {str(e)}",

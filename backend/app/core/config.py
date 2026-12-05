@@ -11,8 +11,11 @@ class Settings(BaseSettings):
     )
 
     # ── Firebase Firestore ────────────────────
-    FIREBASE_CREDENTIALS_PATH: str
     FIREBASE_PROJECT_ID: str
+    # Provide ONE of these: a path to the service-account file (local dev),
+    # or the whole file's JSON text in an environment variable (hosting).
+    FIREBASE_CREDENTIALS_PATH: str = ""
+    FIREBASE_CREDENTIALS_JSON: str = ""
 
     # ── Authentication ───────────────────────
     JWT_SECRET_KEY: str
@@ -28,6 +31,15 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = "http://localhost:3000"
 
     # ── File storage ──────────────────────────
+    # "local" keeps uploads on this machine's disk (development).
+    # "s3" stores them in any S3-compatible bucket (Backblaze B2, Cloudflare R2, ...).
+    STORAGE_BACKEND: str = "local"
+    S3_ENDPOINT_URL: str = ""
+    S3_BUCKET: str = ""
+    S3_ACCESS_KEY_ID: str = ""
+    S3_SECRET_ACCESS_KEY: str = ""
+    S3_REGION: str = "auto"
+    CACHE_DIR: str = "storage/cache"
     UPLOAD_DIR: str = "storage/uploads"
     REPORTS_DIR: str = "storage/reports"
     MAX_UPLOAD_SIZE_MB: int = 50

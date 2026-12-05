@@ -118,20 +118,24 @@ docker run -p 8000:8000 --env-file .env ^
   -v "%cd%\firebase-credentials.json:/app/firebase-credentials.json:ro" ai-data-analyst
 ```
 
+## Deploy
+
+A `render.yaml` Blueprint deploys the API and the web app. Step-by-step guide with free Backblaze B2 storage: [docs/deployment.md](docs/deployment.md).
+
 ## Configuration
 
-See `backend/.env.example` for every variable. The main ones: `FIREBASE_CREDENTIALS_PATH`, `FIREBASE_PROJECT_ID`, `JWT_SECRET_KEY`, `GROQ_API_KEY`, `GROQ_MODEL`, `CORS_ORIGINS`.
+See `backend/.env.example` for every variable. The main ones: `FIREBASE_CREDENTIALS_PATH` (or `FIREBASE_CREDENTIALS_JSON` when hosting), `FIREBASE_PROJECT_ID`, `JWT_SECRET_KEY`, `GROQ_API_KEY`, `GROQ_MODEL`, `CORS_ORIGINS`, and `STORAGE_BACKEND` (`local` or `s3`, with the `S3_*` settings).
 
 ## Known limits
 
-- Uploaded files are stored on local disk. A hosted deployment needs cloud storage.
+- Uploads default to local disk. For hosting, set `STORAGE_BACKEND=s3` to use any S3-compatible bucket.
 - The AI sees column names and the first 3 rows of a dataset to write code. Do not upload sensitive data.
 - Outlier checks need at least 8 rows.
 
 ## Roadmap
 
 - Forecasting agent
-- Cloud file storage and Render deployment
+- Live demo link after deployment
 
 ## License
 

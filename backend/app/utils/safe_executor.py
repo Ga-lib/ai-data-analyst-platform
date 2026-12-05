@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from app.core.storage import resolve_local_path
+
 RUNNER_PATH = Path(__file__).with_name("sandbox_runner.py")
 MAX_OUTPUT_CHARS = 2_000_000
 MAX_CODE_CHARS = 4000
@@ -89,6 +91,7 @@ def run_analysis_code(code: str, storage_path: str, file_type: str, timeout_seco
     Returns {"ok": True, "result": {...}} or {"ok": False, "error": "..."}.
     """
     validate_code(code)
+    storage_path = resolve_local_path(storage_path)
 
     try:
         completed = subprocess.run(

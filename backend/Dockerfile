@@ -13,7 +13,7 @@ COPY app ./app
 
 # Run as a non-root user. Uploads and reports are written under /app/storage.
 RUN useradd --create-home appuser \
-    && mkdir -p /app/storage/uploads /app/storage/reports \
+    && mkdir -p /app/storage/uploads /app/storage/reports /app/storage/cache \
     && chown -R appuser:appuser /app
 USER appuser
 

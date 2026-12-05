@@ -1,3 +1,4 @@
+import json
 from contextlib import contextmanager
 
 import firebase_admin
@@ -20,7 +21,12 @@ def init_db() -> None:
     """
     global _firestore_client
 
-    cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS_PATH)
+    if settings.FIREBASE_CREDENTIALS_JSON:
+        cred = credentials.Certificate(json.loads(settings.FIREBASE_CREDENTIALS_JSON))
+    elif settings.FIREBASE_CREDENTIALS_PATH:
+        cred = credentials.Certificate(settings.FIREBASE_CREDENTIALS_PATH)
+    else:
+        raise RuntimeError("Set FIREBASE_CREDENTIALS_PATH or FIREBASE_CREDENTIALS_JSON.")
     firebase_admin.initialize_app(cred, {"projectId": settings.FIREBASE_PROJECT_ID})
 
     _firestore_client = firestore.client()

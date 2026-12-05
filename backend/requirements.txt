@@ -47,6 +47,7 @@ structlog==24.4.0
 python-dotenv==1.0.1
 
 # Testing
+boto3==1.35.99
 pytest==8.3.4
 pytest-asyncio==0.24.0
 httpx==0.28.1
