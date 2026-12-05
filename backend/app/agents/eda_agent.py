@@ -19,7 +19,7 @@ def run_eda_agent(stats: dict) -> str:
             {"role": "user", "content": user_prompt},
         ],
         temperature=0.3,
-        max_tokens=450,
+        max_tokens=2000,
     )
 
     result = response.choices[0].message.content

@@ -21,7 +21,7 @@ def run_data_cleaning_agent(row_count: int, columns: list[dict]) -> list[str]:
             {"role": "user", "content": user_prompt},
         ],
         temperature=0.2,
-        max_tokens=500,
+        max_tokens=2000,
     )
 
     raw = response.choices[0].message.content.strip()

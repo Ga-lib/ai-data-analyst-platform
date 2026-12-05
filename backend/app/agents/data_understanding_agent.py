@@ -23,7 +23,7 @@ def run_data_understanding_agent(row_count: int, columns: list[dict]) -> str:
             {"role": "user", "content": user_prompt},
         ],
         temperature=0.3,
-        max_tokens=400,
+        max_tokens=2000,
     )
 
     summary = response.choices[0].message.content

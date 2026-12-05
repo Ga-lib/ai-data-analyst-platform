@@ -20,14 +20,11 @@ class DatasetRepository:
         return doc.to_dict() if doc.exists else None
 
     def list_by_user(self, user_id: str) -> list[dict]:
-        query = (
-            self.collection.where(filter=FieldFilter("user_id", "==", user_id))
-            .order_by("created_at", direction="DESCENDING")
-            .stream()
-        )
+        query = self.collection.where(filter=FieldFilter("user_id", "==", user_id)).stream()
         results = []
         for doc in query:
             data = doc.to_dict()
             data["id"] = doc.id
             results.append(data)
+        results.sort(key=lambda d: d["created_at"], reverse=True)
         return results
