@@ -3,7 +3,10 @@ from langgraph.graph import END, StateGraph
 
 from app.agents.data_cleaning_agent import run_data_cleaning_agent
 from app.agents.data_understanding_agent import run_data_understanding_agent
+from app.agents.eda_agent import run_eda_agent
 from app.graph.state import AnalysisState
+from app.utils.data_profiling import load_dataframe
+from app.utils.eda_stats import compute_eda_stats
 
 logger = structlog.get_logger()
 
@@ -30,18 +33,35 @@ def cleaning_node(state: AnalysisState) -> AnalysisState:
     return state
 
 
+def eda_node(state: AnalysisState) -> AnalysisState:
+    try:
+        df = load_dataframe(state["storage_path"], state["file_type"])
+        stats = compute_eda_stats(df, state["columns"])
+        state["eda_stats"] = stats
+
+        summary = run_eda_agent(stats)
+        state["eda_summary"] = summary
+    except Exception as e:
+        logger.error("eda_node_failed", error=str(e))
+        state["errors"].append(f"EDA Agent failed: {str(e)}")
+        state["eda_stats"] = None
+        state["eda_summary"] = None
+    return state
+
+
 def build_analysis_graph():
     graph = StateGraph(AnalysisState)
 
     graph.add_node("understanding", understanding_node)
     graph.add_node("cleaning", cleaning_node)
+    graph.add_node("eda", eda_node)
 
     graph.set_entry_point("understanding")
     graph.add_edge("understanding", "cleaning")
-    graph.add_edge("cleaning", END)
+    graph.add_edge("cleaning", "eda")
+    graph.add_edge("eda", END)
 
     return graph.compile()
 
 
-# Compiled once at import time, reused across requests
 analysis_graph = build_analysis_graph()

@@ -137,8 +137,12 @@ async def analyze_dataset(
         "dataset_id": dataset_id,
         "row_count": dataset["row_count"],
         "columns": dataset["columns"],
+        "storage_path": dataset["storage_path"],
+        "file_type": dataset["file_type"],
         "understanding_summary": None,
         "cleaning_recommendations": None,
+        "eda_stats": None,
+        "eda_summary": None,
         "errors": [],
     }
 
@@ -148,9 +152,10 @@ async def analyze_dataset(
         "dataset_id": dataset_id,
         "understanding_summary": result["understanding_summary"],
         "cleaning_recommendations": result["cleaning_recommendations"],
+        "eda_stats": result["eda_stats"],
+        "eda_summary": result["eda_summary"],
         "errors": result["errors"],
     }
-    
     
 
     
