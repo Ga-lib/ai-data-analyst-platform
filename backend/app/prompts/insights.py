@@ -15,9 +15,10 @@ Each item must have exactly these keys:
 """
 
 
-def build_user_prompt(row_count: int, eda_stats: dict | None, cleaning_notes: list[str] | None) -> str:
+def build_user_prompt(row_count: int, eda_stats: dict | None, cleaning_notes: list[str] | None, anomalies: dict | None = None) -> str:
     return (
         f"Rows: {row_count}\n"
         f"Statistics: {eda_stats}\n"
-        f"Cleaning notes: {cleaning_notes}"
+        f"Cleaning notes: {cleaning_notes}\n"
+        f"Anomaly checks: {anomalies}"
     )

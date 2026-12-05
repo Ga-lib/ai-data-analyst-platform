@@ -41,6 +41,8 @@ async def get_analysis(analysis_id: str, current_user: dict = Depends(get_curren
 
     stats_json = analysis.pop("eda_stats_json", None)
     analysis["eda_stats"] = json.loads(stats_json) if stats_json else None
+    anomalies_json = analysis.pop("anomalies_json", None)
+    analysis["anomalies"] = json.loads(anomalies_json) if anomalies_json else None
     analysis["created_at"] = _iso(analysis["created_at"])
     analysis["completed_at"] = _iso(analysis.get("completed_at"))
     return analysis

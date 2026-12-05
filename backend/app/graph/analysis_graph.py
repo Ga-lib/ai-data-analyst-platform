@@ -3,12 +3,14 @@ from datetime import datetime, timezone
 import structlog
 from langgraph.graph import END, StateGraph
 
+from app.agents.anomaly_agent import run_anomaly_agent
 from app.agents.data_cleaning_agent import run_data_cleaning_agent
 from app.agents.data_understanding_agent import run_data_understanding_agent
 from app.agents.eda_agent import run_eda_agent
 from app.agents.insights_agent import run_insights_agent
 from app.agents.visualization_agent import run_visualization_agent
 from app.graph.state import AnalysisState
+from app.utils.anomaly_detection import detect_anomalies
 from app.utils.data_profiling import load_dataframe
 from app.utils.eda_stats import compute_eda_stats
 
@@ -59,6 +61,28 @@ def eda_node(state: AnalysisState) -> AnalysisState:
     return state
 
 
+def anomaly_node(state: AnalysisState) -> AnalysisState:
+    # Step 1: statistical detection (pure pandas). Keep it even if the AI step fails.
+    try:
+        df = load_dataframe(state["storage_path"], state["file_type"])
+        state["anomalies"] = detect_anomalies(df, state["columns"])
+    except Exception as e:
+        logger.error("anomaly_detection_failed", error=str(e))
+        state["errors"].append(f"Anomaly detection failed: {str(e)}")
+        state["anomalies"] = None
+        state["anomaly_summary"] = None
+        return state
+
+    # Step 2: ask the AI to explain what was flagged.
+    try:
+        state["anomaly_summary"] = run_anomaly_agent(state["anomalies"])
+    except Exception as e:
+        logger.error("anomaly_summary_failed", error=str(e))
+        state["errors"].append(f"Anomaly Agent failed: {str(e)}")
+        state["anomaly_summary"] = None
+    return state
+
+
 def visualization_node(state: AnalysisState) -> AnalysisState:
     try:
         df = load_dataframe(state["storage_path"], state["file_type"])
@@ -74,7 +98,7 @@ def visualization_node(state: AnalysisState) -> AnalysisState:
 def insights_node(state: AnalysisState) -> AnalysisState:
     try:
         state["insights"] = run_insights_agent(
-            state["row_count"], state.get("eda_stats"), state.get("cleaning_recommendations")
+            state["row_count"], state.get("eda_stats"), state.get("cleaning_recommendations"), state.get("anomalies")
         )
     except Exception as e:
         logger.error("insights_node_failed", error=str(e))
@@ -115,13 +139,15 @@ def build_analysis_graph():
     graph.add_node("understanding", with_log("data_understanding", understanding_node))
     graph.add_node("cleaning", with_log("data_cleaning", cleaning_node))
     graph.add_node("eda", with_log("eda", eda_node))
+    graph.add_node("anomaly", with_log("anomaly_detection", anomaly_node))
     graph.add_node("visualization", with_log("visualization", visualization_node))
     graph.add_node("business_insights", with_log("business_insights", insights_node))
 
     graph.set_entry_point("understanding")
     graph.add_edge("understanding", "cleaning")
     graph.add_edge("cleaning", "eda")
-    graph.add_edge("eda", "visualization")
+    graph.add_edge("eda", "anomaly")
+    graph.add_edge("anomaly", "visualization")
     graph.add_edge("visualization", "business_insights")
     graph.add_edge("business_insights", END)
 

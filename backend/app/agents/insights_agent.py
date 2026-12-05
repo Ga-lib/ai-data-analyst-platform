@@ -10,7 +10,7 @@ VALID_CATEGORIES = {"business", "eda", "cleaning", "anomaly"}
 VALID_SEVERITIES = {"info", "warning", "critical"}
 
 
-def run_insights_agent(row_count: int, eda_stats: dict | None, cleaning_notes: list[str] | None) -> list[dict]:
+def run_insights_agent(row_count: int, eda_stats: dict | None, cleaning_notes: list[str] | None, anomalies: dict | None = None) -> list[dict]:
     client = get_groq_client()
 
     logger.info("insights_agent_started")
@@ -19,7 +19,7 @@ def run_insights_agent(row_count: int, eda_stats: dict | None, cleaning_notes: l
         model=GROQ_MODEL,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": build_user_prompt(row_count, eda_stats, cleaning_notes)},
+            {"role": "user", "content": build_user_prompt(row_count, eda_stats, cleaning_notes, anomalies)},
         ],
         temperature=0.3,
         max_tokens=3000,

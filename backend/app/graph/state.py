@@ -12,6 +12,8 @@ class AnalysisState(TypedDict):
     cleaning_recommendations: list[str] | None
     eda_stats: dict | None
     eda_summary: str | None
+    anomalies: dict | None
+    anomaly_summary: str | None
     charts: list[dict] | None
     insights: list[dict] | None
     agent_logs: list[dict]
