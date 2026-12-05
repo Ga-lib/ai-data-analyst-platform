@@ -1,0 +1,46 @@
+import json
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.api.v1.deps import get_current_user
+from app.repositories.analysis_repository import AnalysisRepository
+
+router = APIRouter(prefix="/analyses", tags=["Analyses"])
+
+
+def _iso(value):
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+@router.get("")
+async def list_analyses(current_user: dict = Depends(get_current_user)):
+    """Analysis history for the logged-in user, newest first (summary only)."""
+    analyses = AnalysisRepository().list_by_user(current_user["id"])
+    return [
+        {
+            "id": a["id"],
+            "dataset_id": a["dataset_id"],
+            "status": a["status"],
+            "insight_count": len(a.get("insights", [])),
+            "created_at": _iso(a["created_at"]),
+        }
+        for a in analyses
+    ]
+
+
+@router.get("/{analysis_id}")
+async def get_analysis(analysis_id: str, current_user: dict = Depends(get_current_user)):
+    """Full saved result of one analysis run."""
+    analysis = AnalysisRepository().get_by_id(analysis_id)
+
+    if analysis is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found.")
+
+    if analysis["user_id"] != current_user["id"]:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not your analysis.")
+
+    stats_json = analysis.pop("eda_stats_json", None)
+    analysis["eda_stats"] = json.loads(stats_json) if stats_json else None
+    analysis["created_at"] = _iso(analysis["created_at"])
+    analysis["completed_at"] = _iso(analysis.get("completed_at"))
+    return analysis

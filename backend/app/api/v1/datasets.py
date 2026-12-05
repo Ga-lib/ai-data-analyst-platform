@@ -1,5 +1,7 @@
+import json
 import os
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 
@@ -12,6 +14,8 @@ from app.utils.data_profiling import load_dataframe, profile_dataframe
 from app.utils.file_validation import validate_upload_file
 from app.agents.data_understanding_agent import run_data_understanding_agent
 from app.graph.analysis_graph import analysis_graph
+from app.models.analysis import Analysis
+from app.repositories.analysis_repository import AnalysisRepository
 
 router = APIRouter(prefix="/datasets", tags=["Datasets"])
 settings = get_settings()
@@ -119,11 +123,12 @@ async def understand_dataset(
     return {"dataset_id": dataset_id, "summary": summary}
 
 
-@router.get("/{dataset_id}/analyze", tags=["Datasets"])
+@router.post("/{dataset_id}/analyze", tags=["Datasets"], status_code=status.HTTP_201_CREATED)
 async def analyze_dataset(
     dataset_id: str,
     current_user: dict = Depends(get_current_user),
 ):
+    """Runs all agents on a dataset and saves the result as an analysis run."""
     repo = DatasetRepository()
     dataset = repo.get_by_id(dataset_id)
 
@@ -144,31 +149,39 @@ async def analyze_dataset(
         "eda_stats": None,
         "eda_summary": None,
         "charts": None,
+        "insights": None,
+        "agent_logs": [],
         "errors": [],
     }
 
     result = analysis_graph.invoke(initial_state)
 
+    analysis = Analysis(
+        dataset_id=dataset_id,
+        user_id=current_user["id"],
+        status="completed_with_errors" if result["errors"] else "completed",
+        agent_logs=result["agent_logs"],
+        insights=result["insights"] or [],
+        charts=result["charts"] or [],
+        understanding_summary=result["understanding_summary"],
+        cleaning_recommendations=result["cleaning_recommendations"],
+        eda_stats_json=json.dumps(result["eda_stats"]) if result["eda_stats"] else None,
+        eda_summary=result["eda_summary"],
+        errors=result["errors"],
+        completed_at=datetime.now(timezone.utc),
+    )
+    analysis_id = AnalysisRepository().create(analysis)
+
     return {
+        "analysis_id": analysis_id,
         "dataset_id": dataset_id,
+        "status": analysis.status,
         "understanding_summary": result["understanding_summary"],
         "cleaning_recommendations": result["cleaning_recommendations"],
         "eda_stats": result["eda_stats"],
         "eda_summary": result["eda_summary"],
         "charts": result["charts"],
+        "insights": result["insights"],
+        "agent_logs": result["agent_logs"],
         "errors": result["errors"],
     }
-    
-
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    

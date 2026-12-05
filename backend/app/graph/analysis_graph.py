@@ -1,9 +1,12 @@
+from datetime import datetime, timezone
+
 import structlog
 from langgraph.graph import END, StateGraph
 
 from app.agents.data_cleaning_agent import run_data_cleaning_agent
 from app.agents.data_understanding_agent import run_data_understanding_agent
 from app.agents.eda_agent import run_eda_agent
+from app.agents.insights_agent import run_insights_agent
 from app.agents.visualization_agent import run_visualization_agent
 from app.graph.state import AnalysisState
 from app.utils.data_profiling import load_dataframe
@@ -68,19 +71,59 @@ def visualization_node(state: AnalysisState) -> AnalysisState:
     return state
 
 
+def insights_node(state: AnalysisState) -> AnalysisState:
+    try:
+        state["insights"] = run_insights_agent(
+            state["row_count"], state.get("eda_stats"), state.get("cleaning_recommendations")
+        )
+    except Exception as e:
+        logger.error("insights_node_failed", error=str(e))
+        state["errors"].append(f"Insights Agent failed: {str(e)}")
+        state["insights"] = None
+    return state
+
+
+def with_log(agent_name: str, node_fn):
+    """
+    Wraps a graph node so every run records when it started, when it ended,
+    how long it took, and whether it failed. This is the data behind the
+    'agent execution timeline' feature.
+    """
+
+    def wrapper(state: AnalysisState) -> AnalysisState:
+        started = datetime.now(timezone.utc)
+        errors_before = len(state["errors"])
+        state = node_fn(state)
+        completed = datetime.now(timezone.utc)
+        failed = len(state["errors"]) > errors_before
+        state["agent_logs"].append({
+            "agent_name": agent_name,
+            "status": "failed" if failed else "completed",
+            "started_at": started.isoformat(),
+            "completed_at": completed.isoformat(),
+            "duration_seconds": round((completed - started).total_seconds(), 2),
+            "error_message": state["errors"][-1] if failed else None,
+        })
+        return state
+
+    return wrapper
+
+
 def build_analysis_graph():
     graph = StateGraph(AnalysisState)
 
-    graph.add_node("understanding", understanding_node)
-    graph.add_node("cleaning", cleaning_node)
-    graph.add_node("eda", eda_node)
-    graph.add_node("visualization", visualization_node)
+    graph.add_node("understanding", with_log("data_understanding", understanding_node))
+    graph.add_node("cleaning", with_log("data_cleaning", cleaning_node))
+    graph.add_node("eda", with_log("eda", eda_node))
+    graph.add_node("visualization", with_log("visualization", visualization_node))
+    graph.add_node("business_insights", with_log("business_insights", insights_node))
 
     graph.set_entry_point("understanding")
     graph.add_edge("understanding", "cleaning")
     graph.add_edge("cleaning", "eda")
     graph.add_edge("eda", "visualization")
-    graph.add_edge("visualization", END)
+    graph.add_edge("visualization", "business_insights")
+    graph.add_edge("business_insights", END)
 
     return graph.compile()
 

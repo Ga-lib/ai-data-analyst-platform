@@ -13,5 +13,7 @@ class AnalysisState(TypedDict):
     eda_stats: dict | None
     eda_summary: str | None
     charts: list[dict] | None
+    insights: list[dict] | None
+    agent_logs: list[dict]
 
     errors: list[str]
