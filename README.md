@@ -1,5 +1,7 @@
 # AI Data Analyst Agent Platform
 
+[![CI](https://github.com/Ga-lib/ai-data-analyst-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Ga-lib/ai-data-analyst-platform/actions/workflows/ci.yml)
+
 A multi-agent AI system that takes a raw CSV or Excel file and produces a full analysis: data understanding, cleaning advice, exploratory statistics, charts, anomaly detection, business insights, a downloadable PDF report, and a chat where you can ask questions about your data in plain English.
 
 The key design rule: **all numbers are computed with pandas, never by the AI.** The language model only explains results that were already calculated, so it cannot invent statistics.
@@ -16,6 +18,16 @@ The key design rule: **all numbers are computed with pandas, never by the AI.** 
 | PDF reports | Overview, insights, stats table, anomalies and charts in one download |
 | Agent timeline | Every agent run is logged with start time, duration and errors |
 | Saved history | Analyses and chat threads are stored per user |
+
+## Screenshots
+
+| Landing page | Analysis results |
+|---|---|
+| ![Landing page](docs/screenshots/landing.jpg) | ![Analysis results](docs/screenshots/analysis.jpg) |
+
+| Charts | Ask your data |
+|---|---|
+| ![Charts](docs/screenshots/charts.jpg) | ![Chat](docs/screenshots/chat.jpg) |
 
 ## Architecture
 
@@ -42,11 +54,12 @@ Code from the model is never run directly. It first passes an AST validator that
 
 ## Stack
 
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Recharts
 - **Backend:** FastAPI, Pydantic v2, LangGraph, Groq API
 - **Data:** pandas, NumPy, matplotlib, ReportLab
 - **Database:** Firebase Firestore
 - **Auth:** JWT (python-jose) with bcrypt password hashing
-- **Tooling:** pytest, structlog, Docker
+- **Tooling:** pytest, structlog, Docker, GitHub Actions
 
 ## API
 
@@ -66,7 +79,7 @@ All routes are under `/api/v1`. Interactive docs are at `/docs`.
 
 ## Run locally
 
-Requirements: Python 3.12, a Firebase project with Firestore, and a free Groq API key.
+Requirements: Python 3.12, Node 20 or newer, a Firebase project with Firestore, and a free Groq API key.
 
 ```bash
 cd backend
@@ -77,7 +90,17 @@ copy .env.example .env         # then fill in your own values
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/docs. Put your Firebase service-account JSON at `backend/firebase-credentials.json`. Never commit it or `.env`.
+Open http://127.0.0.1:8000/docs for the API. Put your Firebase service-account JSON at `backend/firebase-credentials.json`. Never commit it or `.env`.
+
+Start the frontend in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:3000. The dev server forwards `/api` calls to the backend on port 8000.
 
 Run the tests:
 
@@ -107,10 +130,8 @@ See `backend/.env.example` for every variable. The main ones: `FIREBASE_CREDENTI
 
 ## Roadmap
 
-- Web frontend (React and Tailwind)
 - Forecasting agent
 - Cloud file storage and Render deployment
-- CI pipeline
 
 ## License
 
