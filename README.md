@@ -6,6 +6,8 @@ A multi-agent AI system that takes a raw CSV or Excel file and produces a full a
 
 The key design rule: **all numbers are computed with pandas, never by the AI.** The language model only explains results that were already calculated, so it cannot invent statistics.
 
+**Live demo:** https://ai-data-analyst-web-sof7.onrender.com (free hosting: the first load after a quiet period can take about a minute)
+
 ## Features
 
 | Feature | How it works |
@@ -135,7 +137,6 @@ See `backend/.env.example` for every variable. The main ones: `FIREBASE_CREDENTI
 ## Roadmap
 
 - Forecasting agent
-- Live demo link after deployment
 
 ## License
 
