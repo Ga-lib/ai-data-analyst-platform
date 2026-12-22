@@ -52,3 +52,23 @@ def test_runtime_error_is_reported(csv_path):
 def test_infinite_loop_times_out(csv_path):
     outcome = run_analysis_code("result = sum(range(10**12))", csv_path, "csv", timeout_seconds=2)
     assert outcome["ok"] is False
+
+
+@pytest.mark.parametrize("code", [
+    "result = np.genfromtxt('{f}', dtype=str).tolist()",
+    "result = np.loadtxt('{f}', dtype=str).tolist()",
+    "result = str(np.fromregex('{f}', r'(.+)', [('a', 'U20')]))",
+    "m = np.memmap('{f}', mode='r+', shape=(2,))\nresult = 1",
+    "df.to_string(buf='{f}')\nresult = 1",
+])
+def test_generated_code_cannot_touch_files(tmp_path, code):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("secret-value\n")
+    data = tmp_path / "data.csv"
+    data.write_text("a,b\n1,2\n")
+    try:
+        outcome = run_analysis_code(code.format(f=secret.as_posix()), str(data), "csv")
+    except UnsafeCodeError:
+        outcome = {"ok": False}
+    assert outcome["ok"] is False
+    assert secret.read_text() == "secret-value\n"

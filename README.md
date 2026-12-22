@@ -53,7 +53,25 @@ More detail: [docs/architecture.md](docs/architecture.md) and [docs/database-sch
 
 ## Safety of AI-written code
 
-Code from the model is never run directly. It first passes an AST validator that blocks imports, file access, `eval`/`exec`, dunder attributes and similar tricks. Then it runs in a separate Python process in isolated mode, with restricted builtins and a 15 second timeout. This is defense in depth, not a perfect sandbox, so a production deployment should also run the container with no network access and a read-only filesystem.
+Code from the model is never run directly. It first passes an AST validator that blocks imports, file access, `eval`/`exec`, dunder attributes and similar tricks. Then it runs in a separate Python process in isolated mode, with restricted builtins, no app secrets, file and network access blocked, and a 15 second timeout. This is defense in depth, not a perfect sandbox, so a production deployment should also run the container with no network access and a read-only filesystem.
+
+## Evaluation
+
+Run `python eval/run_eval.py` in `backend/`. The data is synthetic, so the right answer is known.
+
+| Part | Result |
+|---|---|
+| Anomaly detection | 250 of 250 planted large outliers found, 2 false alarms (50 datasets) |
+| Forecasting, daily data with trend and weekly pattern | 2.9% error, against 7.4% for repeating the last value (50 datasets) |
+
+The planted outliers are large and the forecast data is regular, so real data will score lower.
+`python eval/run_eval.py --llm` also scores ten plain-English questions against answers computed with pandas. It needs a Groq key.
+
+## What failed and how it was fixed
+
+The first sandbox relied on a list of banned names. Testing showed that generated code could still read any server file with `np.genfromtxt` or `np.loadtxt`, and write one with `np.memmap`. That included the process environment, where hosted secrets live.
+
+The fix has two layers beyond the longer ban list. A Python audit hook blocks file, process and network access inside the child process, including helpers nobody thought to ban. The child also starts without the app's environment variables. Tests in `tests/unit/test_safe_executor.py` cover these cases.
 
 ## Stack
 

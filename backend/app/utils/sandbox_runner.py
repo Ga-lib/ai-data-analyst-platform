@@ -4,6 +4,7 @@ Usage: python -I sandbox_runner.py <data_file_path> <csv|xlsx|xls>   (code comes
 """
 import json
 import math
+import os
 import sys
 
 import numpy as np
@@ -63,11 +64,45 @@ def to_jsonable(value):
     return {"type": "scalar", "value": clean_scalar(value)}
 
 
+def lock_down():
+    """
+    Blocks file, process and network access once the data is loaded. An audit
+    hook runs inside Python itself, so it also covers NumPy and pandas helpers
+    that open files (np.genfromtxt, np.memmap, df.to_string(buf=...)).
+    Only reading Python's own library files stays allowed, for lazy imports.
+    """
+    library_dirs = tuple(
+        os.path.realpath(d) + os.sep for d in {sys.prefix, sys.base_prefix, *sys.path} if d and os.path.isdir(d)
+    )
+    write_flags = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+
+    def in_library(target) -> bool:
+        if not isinstance(target, (str, bytes, os.PathLike)):
+            return False
+        return (os.path.realpath(os.fsdecode(target)) + os.sep).startswith(library_dirs)
+
+    def guard(event, args):
+        if event == "open":
+            target, _, flags = args
+            if not (flags & write_flags) and in_library(target):
+                return
+        elif event in ("os.listdir", "os.scandir"):
+            if in_library(args[0]):
+                return
+        elif not event.startswith(("os.", "subprocess.", "socket.", "ctypes.", "shutil.", "mmap.", "fcntl.", "winreg.")):
+            return
+        raise PermissionError("File, process and network access are not allowed.")
+
+    sys.addaudithook(guard)
+
+
 def main():
     path, file_type = sys.argv[1], sys.argv[2]
     code = sys.stdin.read()
 
     df = pd.read_csv(path) if file_type == "csv" else pd.read_excel(path)
+
+    lock_down()
 
     namespace = {"__builtins__": SAFE_BUILTINS, "df": df, "pd": pd, "np": np}
     try:

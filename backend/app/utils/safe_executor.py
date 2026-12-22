@@ -4,14 +4,16 @@ Safe execution of AI-written pandas code.
 Layer 1: validate_code() reads the code as a syntax tree and rejects anything
          outside a small allowed set (no imports, no file access, no hidden
          attributes, no eval/exec).
-Layer 2: run_analysis_code() runs the code in a SEPARATE Python process with a
-         time limit, with only df / pd / np available and a cut-down set of
+Layer 2: the runner blocks file, process and network access with an audit hook.
+Layer 3: run_analysis_code() runs the code in a SEPARATE Python process with a
+         time limit and no app secrets, with only df / pd / np available and a cut-down set of
          built-in functions.
 
 This is defense in depth for a portfolio project. For a real production
 service, also run the worker inside a locked-down container with no network.
 """
 import ast
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +23,8 @@ from app.core.storage import resolve_local_path
 RUNNER_PATH = Path(__file__).with_name("sandbox_runner.py")
 MAX_OUTPUT_CHARS = 2_000_000
 MAX_CODE_CHARS = 4000
+# The child process gets only what Python needs to start, never the app's secrets.
+CHILD_ENV_KEYS = ("PATH", "SYSTEMROOT", "TEMP", "TMP", "LANG")
 
 BANNED_NODES = (
     ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal,
@@ -44,6 +48,7 @@ BANNED_ATTRIBUTES = {
     "to_csv", "to_excel", "to_json", "to_pickle", "to_parquet", "to_sql",
     "to_clipboard", "to_hdf", "to_html", "to_feather", "to_latex", "to_xml",
     "to_orc", "to_stata", "to_gbq",
+    "genfromtxt", "loadtxt", "fromregex", "memmap", "DataSource", "ExcelFile", "ExcelWriter", "HDFStore",
 }
 
 
@@ -100,6 +105,7 @@ def run_analysis_code(code: str, storage_path: str, file_type: str, timeout_seco
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
+            env={k: os.environ[k] for k in CHILD_ENV_KEYS if k in os.environ},
         )
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": f"Code took longer than {timeout_seconds} seconds."}
