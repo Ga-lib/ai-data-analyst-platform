@@ -47,7 +47,7 @@ export default function Landing() {
 
           <Link
             to="/register"
-            className="liquid-glass animate-fade-rise-delay-2 mt-12 cursor-pointer rounded-full px-14 py-5 text-base text-foreground transition hover:scale-[1.03]"
+            className="animate-fade-rise-delay-2 mt-12 cursor-pointer rounded-full bg-foreground px-14 py-5 text-base font-medium text-background transition hover:scale-[1.03]"
           >
             Try it with your data
           </Link>
