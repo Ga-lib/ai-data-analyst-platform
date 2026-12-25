@@ -19,10 +19,16 @@ class UserRepository:
         self.collection = self.db.collection(COLLECTION_NAME)
 
     def get_by_email(self, email: str) -> tuple[str, dict] | None:
-        """Returns (document_id, document_data) or None if not found."""
-        query = self.collection.where(filter=FieldFilter("email", "==", email)).limit(1).stream()
-        for doc in query:
-            return doc.id, doc.to_dict()
+        """
+        Returns (document_id, document_data) or None if not found.
+
+        New accounts are saved in small letters. The spelling as typed is tried too,
+        for accounts that were saved with capital letters before.
+        """
+        for value in dict.fromkeys((email.lower(), email)):
+            query = self.collection.where(filter=FieldFilter("email", "==", value)).limit(1).stream()
+            for doc in query:
+                return doc.id, doc.to_dict()
         return None
 
     def get_by_id(self, user_id: str) -> dict | None:

@@ -22,7 +22,7 @@ async def register(payload: RegisterRequest):
         )
 
     user = User(
-        email=payload.email,
+        email=payload.email.lower(),
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
     )
