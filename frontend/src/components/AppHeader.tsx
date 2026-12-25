@@ -6,7 +6,7 @@ export default function AppHeader() {
   return (
     <header className="flex items-center justify-between">
       <Link to="/dashboard" className="font-display text-3xl tracking-tight">
-        Velorah<sup className="text-xs">®</sup>
+        Velorah
       </Link>
       <div className="flex items-center gap-4 text-sm">
         <span className="text-muted-foreground">{user?.full_name}</span>

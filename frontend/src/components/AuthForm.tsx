@@ -34,10 +34,10 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     <div className="grid min-h-screen place-items-center px-6">
       <div className="w-full max-w-sm">
         <Link to="/" className="font-display text-3xl tracking-tight">
-          Velorah<sup className="text-xs">®</sup>
+          Velorah
         </Link>
         <h1 className="mt-8 font-display text-5xl leading-none tracking-tight">
-          {isLogin ? "Welcome back." : "Begin your journey."}
+          {isLogin ? "Welcome back." : "Create your account."}
         </h1>
         <p className="mt-3 text-sm text-muted-foreground">
           {isLogin ? "Sign in to see your analyses." : "Create an account to analyze your data."}
