@@ -37,6 +37,16 @@ Every node is wrapped by `with_log`, which records start, end, duration and fail
 6. If the code fails, there is one retry that includes the error message.
 7. Question, answer, code and result are appended to the conversation.
 
+## Question answering with SQL ("ask in SQL")
+
+1. The user's file is loaded into a new temporary SQLite file with one table, `data`. Dates become ISO text and repeated column names get a number.
+2. The LLM gets the column names, their types and 3 sample rows, and returns one query.
+3. `sql_guard.check_query` parses it and refuses anything except one plain `SELECT`.
+4. `SqlSandbox` runs it on a read-only connection with a time limit, a row limit and an authorizer that only allows reading.
+5. If the query fails, there is one retry that includes the error message.
+6. `choose_chart` picks a bar, line or scatter chart from the returned rows with plain rules. The browser draws it from the same rows as the table.
+7. The LLM explains the result. The temporary database is deleted.
+
 ## Design decisions
 
 - **Compute first, narrate second.** Statistics never come from the model.

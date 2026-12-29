@@ -18,6 +18,7 @@ The key design rule: **all numbers are computed with pandas, never by the AI.** 
 | Anomaly detection | IQR and z-score checks must both agree, plus duplicate rows and missing-value checks |
 | Chart specs | Histograms, bar, scatter and line charts built as JSON from real data |
 | Ask your data | The AI writes pandas code for a question, which runs in a locked-down sandbox, and the result is explained in plain English |
+| Ask in SQL | The AI writes one read-only SQL query for a question. You get the SQL, a short explanation, the table and an interactive chart |
 | PDF reports | Overview, insights, stats table, anomalies and charts in one download |
 | Agent timeline | Every agent run is logged with start time, duration and errors |
 | Saved history | Analyses and chat threads are stored per user |
@@ -47,6 +48,11 @@ Upload -> Firestore (metadata) + local file storage
 POST /datasets/{id}/ask
    LLM writes pandas code -> AST safety check -> isolated subprocess (15 s limit)
    -> real result -> LLM explains it -> saved to the conversation
+
+POST /datasets/{id}/ask-sql
+   your file -> its own temporary SQLite database (deleted after the request)
+   LLM writes SQL -> parsed and checked -> read-only run (5 s and 100 row limits)
+   -> table + chart from the real rows -> LLM explains it
 ```
 
 More detail: [docs/architecture.md](docs/architecture.md) and [docs/database-schema.md](docs/database-schema.md).
@@ -54,6 +60,15 @@ More detail: [docs/architecture.md](docs/architecture.md) and [docs/database-sch
 ## Safety of AI-written code
 
 Code from the model is never run directly. It first passes an AST validator that blocks imports, file access, `eval`/`exec`, dunder attributes and similar tricks. Then it runs in a separate Python process in isolated mode, with restricted builtins, no app secrets, file and network access blocked, and a 15 second timeout. This is defense in depth, not a perfect sandbox, so a production deployment should also run the container with no network access and a read-only filesystem.
+
+## Safety of AI-written SQL
+
+The rules come from [sql-mcp-server](https://github.com/Ga-lib/sql-mcp-server), where they are tested on SQLite and Postgres.
+
+- Each request builds a new temporary database that holds only that user's file. It is deleted when the request ends.
+- The query is parsed. Anything except one plain `SELECT` is refused, and so are functions that are not on the allowed list.
+- The database file is then opened read-only, so a query that slipped past the check still cannot write.
+- A query stops after 5 seconds and returns at most 100 rows.
 
 ## Evaluation
 
@@ -66,6 +81,8 @@ Run `python eval/run_eval.py` in `backend/`. The data is synthetic, so the right
 
 The planted outliers are large and the forecast data is regular, so real data will score lower.
 `python eval/run_eval.py --llm` also scores ten plain-English questions against answers computed with pandas. It needs a Groq key.
+
+SQL_SCORE_HERE
 
 ## What failed and how it was fixed
 
@@ -94,6 +111,7 @@ All routes are under `/api/v1`. Interactive docs are at `/docs`.
 | GET | `/datasets/{id}/understand` | AI summary of the dataset |
 | POST | `/datasets/{id}/analyze` | Run the full agent pipeline |
 | POST | `/datasets/{id}/ask` | Ask a question in plain English |
+| POST | `/datasets/{id}/ask-sql` | Ask a question, get SQL, a table and a chart |
 | GET | `/analyses`, `/analyses/{id}` | Analysis history and full results |
 | GET | `/analyses/{id}/report` | Download the PDF report |
 | GET | `/conversations`, `/conversations/{id}` | Saved chat threads |
@@ -150,7 +168,8 @@ See `backend/.env.example` for every variable. The main ones: `FIREBASE_CREDENTI
 ## Known limits
 
 - Uploads default to local disk. For hosting, set `STORAGE_BACKEND=s3` to use any S3-compatible bucket.
-- The AI sees column names and the first 3 rows of a dataset to write code. Do not upload sensitive data.
+- The AI sees column names and the first 3 rows of a dataset to write code or SQL, and the result of each query to explain it. Do not upload sensitive data.
+- "Ask in SQL" answers are not saved to the chat history, and each question stands alone.
 - Outlier checks need at least 8 rows.
 - Forecasts need a date column and at least 8 time periods. They are projections from past data only.
 
