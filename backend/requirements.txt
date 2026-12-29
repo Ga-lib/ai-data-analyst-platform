@@ -28,6 +28,7 @@ scikit-learn==1.5.2
 scipy==1.14.1
 openpyxl==3.1.5
 xlrd==2.0.1
+sqlglot==30.41.0
 
 # Visualization (backend chart generation)
 plotly==5.24.1

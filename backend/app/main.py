@@ -7,6 +7,7 @@ from app.api.v1.analyses import router as analyses_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.chat import router as chat_router
 from app.api.v1.datasets import router as datasets_router
+from app.api.v1.sql import router as sql_router
 from app.core.config import get_settings
 from app.core.database import close_db, init_db
 
@@ -41,6 +42,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(datasets_router, prefix="/api/v1")
 app.include_router(analyses_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
+app.include_router(sql_router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["Health"])
