@@ -1,0 +1,87 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "score": 10,
+  "total": 10,
+  "questions": [
+    {
+      "question": "What is the total revenue?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.4,
+      "sql": "SELECT SUM(\"Revenue (BDT)\") AS \"total_revenue\"\nFROM data;",
+      "error": null
+    },
+    {
+      "question": "Which city has the highest total revenue?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.9,
+      "sql": "SELECT\n    \"City\" AS city,\n    SUM(\"Revenue (BDT)\") AS total_revenue\nFROM data\nGROUP BY \"City\"\nORDER BY total_revenue DESC\nLIMIT 1;",
+      "error": null
+    },
+    {
+      "question": "Show the total revenue for each month.",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.4,
+      "sql": "SELECT \n    strftime('%Y-%m', \"Order Date\") AS \"Month\",\n    SUM(\"Revenue (BDT)\") AS \"Total Revenue\"\nFROM data\nGROUP BY strftime('%Y-%m', \"Order Date\")\nORDER BY \"Month\";",
+      "error": null
+    },
+    {
+      "question": "What are the top 3 products by units sold, with the units?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.6,
+      "sql": "SELECT\n    \"Product\" AS \"Product\",\n    SUM(\"Units\") AS \"Units\"\nFROM data\nGROUP BY \"Product\"\nORDER BY SUM(\"Units\") DESC\nLIMIT 3;",
+      "error": null
+    },
+    {
+      "question": "How many orders have no rating?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.4,
+      "sql": "SELECT COUNT(*) AS \"No Rating Orders\"\nFROM data\nWHERE \"Rating\" IS NULL;",
+      "error": null
+    },
+    {
+      "question": "What is the average rating for each city?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.3,
+      "sql": "SELECT\n    \"City\" AS \"City\",\n    ROUND(AVG(\"Rating\"), 2) AS \"Avg Rating\"\nFROM data\nGROUP BY \"City\";",
+      "error": null
+    },
+    {
+      "question": "What percentage of orders came from Dhaka?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.8,
+      "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN \"City\" = 'Dhaka' THEN 1 ELSE 0 END) / COUNT(*), 2) AS \"Dhaka_Percentage\"\nFROM data;",
+      "error": null
+    },
+    {
+      "question": "What is the median revenue per order?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.8,
+      "sql": "WITH ordered AS (\n    SELECT \"Revenue (BDT)\" AS rev,\n           ROW_NUMBER() OVER (ORDER BY \"Revenue (BDT)\") AS rn,\n           COUNT(*) OVER () AS cnt\n    FROM data\n)\nSELECT ROUND(\n    CASE\n        WHEN cnt % 2 = 1 THEN\n            (SELECT rev FROM ordered WHERE rn = (cnt + 1) / 2)\n        ELSE\n            ((SELECT rev FROM ordered WHERE rn = cnt / 2) +\n             (SELECT rev FROM ordered WHERE rn = cnt / 2 + 1)) / 2.0\n    END\n, 2) AS \"Median Revenue\"\nFROM ordered\nLIMIT 1;",
+      "error": null
+    },
+    {
+      "question": "Which month had the most orders in Sylhet?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.7,
+      "sql": "SELECT strftime('%Y-%m', \"Order Date\") AS \"Month\",\n       COUNT(*) AS \"OrderCount\"\nFROM data\nWHERE \"City\" = 'Sylhet'\nGROUP BY strftime('%Y-%m', \"Order Date\")\nORDER BY COUNT(*) DESC\nLIMIT 1;",
+      "error": null
+    },
+    {
+      "question": "For each city, what is its best selling product by revenue?",
+      "correct": true,
+      "attempts": 1,
+      "seconds": 0.8,
+      "sql": "WITH city_product_rev AS (\n    SELECT \"City\",\n           \"Product\",\n           SUM(\"Revenue (BDT)\") AS total_rev\n    FROM data\n    GROUP BY \"City\", \"Product\"\n),\nranked AS (\n    SELECT \"City\",\n           \"Product\",\n           total_rev,\n           ROW_NUMBER() OVER (PARTITION BY \"City\" ORDER BY total_rev DESC) AS rn\n    FROM city_product_rev\n)\nSELECT \"City\" AS City,\n       \"Product\" AS Best_Product,\n       total_rev AS Revenue\nFROM ranked\nWHERE rn = 1\nORDER BY \"City\";",
+      "error": null
+    }
+  ]
+}

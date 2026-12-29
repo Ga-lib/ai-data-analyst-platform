@@ -82,7 +82,13 @@ Run `python eval/run_eval.py` in `backend/`. The data is synthetic, so the right
 The planted outliers are large and the forecast data is regular, so real data will score lower.
 `python eval/run_eval.py --llm` also scores ten plain-English questions against answers computed with pandas. It needs a Groq key.
 
-`python eval/run_sql_eval.py` asks the SQL mode ten questions about made-up orders and checks the answers with pandas. It has not been scored yet.
+`python eval/run_sql_eval.py` asks the SQL mode ten questions about 400 made-up orders and checks the answers with pandas. The "SQL eval" workflow runs it on GitHub.
+
+| Part | Result |
+|---|---|
+| Ask in SQL, 29 December 2026, `openai/gpt-oss-120b` | **10 of 10 correct**, all on the first try, median 0.6 s to write and run the query |
+
+This is one run on ten questions and one clean table, so it shows that the mode works, not that it is always right. Real files with unclear column names will score lower. The queries it wrote are in [backend/eval/sql_eval_result.json](backend/eval/sql_eval_result.json).
 
 ## What failed and how it was fixed
 
