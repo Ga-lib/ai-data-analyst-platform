@@ -82,7 +82,7 @@ Run `python eval/run_eval.py` in `backend/`. The data is synthetic, so the right
 The planted outliers are large and the forecast data is regular, so real data will score lower.
 `python eval/run_eval.py --llm` also scores ten plain-English questions against answers computed with pandas. It needs a Groq key.
 
-SQL_SCORE_HERE
+`python eval/run_sql_eval.py` asks the SQL mode ten questions about made-up orders and checks the answers with pandas. It has not been scored yet.
 
 ## What failed and how it was fixed
 
