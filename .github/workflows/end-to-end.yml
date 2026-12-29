@@ -1,0 +1,55 @@
+name: End to end
+
+# Builds the real Docker image and uses it like a visitor, with the real Groq model and a
+# throwaway Firestore emulator. Needs the repository secret GROQ_API_KEY.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - backend/eval/smoke_test.py
+      - .github/workflows/end-to-end.yml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Register, upload, ask
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8085
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the image that Render builds
+        run: docker build -t api backend
+      - name: Start a Firestore emulator
+        run: |
+          mkdir /tmp/emulator && cd /tmp/emulator
+          echo '{"emulators":{"firestore":{"host":"127.0.0.1","port":8085},"ui":{"enabled":false}}}' > firebase.json
+          npx --yes firebase-tools@latest emulators:start --only firestore --project demo-test > log.txt 2>&1 &
+          timeout 180 sh -c 'until curl -s http://127.0.0.1:8085 > /dev/null; do sleep 2; done' || (cat log.txt; exit 1)
+      - name: Start the API
+        run: |
+          # A throwaway key pair. The emulator does not check it.
+          openssl genrsa -out /tmp/key.pem 2048
+          FIREBASE_CREDENTIALS_JSON=$(jq -nc --rawfile key /tmp/key.pem '{type: "service_account", project_id: "demo-test",
+            private_key: $key, client_email: "test@demo-test.iam.gserviceaccount.com", token_uri: "http://127.0.0.1:9/token"}')
+          JWT_SECRET_KEY=$(openssl rand -hex 32)
+          export FIREBASE_CREDENTIALS_JSON JWT_SECRET_KEY
+          docker run -d --name api --network host -e GROQ_API_KEY -e FIRESTORE_EMULATOR_HOST \
+            -e FIREBASE_CREDENTIALS_JSON -e JWT_SECRET_KEY -e FIREBASE_PROJECT_ID=demo-test api
+          timeout 90 sh -c 'until curl -sf http://127.0.0.1:8000/health; do sleep 2; done' || (docker logs api; exit 1)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q httpx==0.28.1 pandas==2.2.3 numpy==2.1.3
+      - name: Use the app
+        run: python backend/eval/smoke_test.py http://127.0.0.1:8000
+      - if: failure()
+        run: docker logs --tail 80 api
