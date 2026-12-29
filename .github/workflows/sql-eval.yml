@@ -1,14 +1,9 @@
 name: SQL eval
 
-# Needs the repository secret GROQ_API_KEY.
+# Needs the repository secret GROQ_API_KEY. Started by hand only: the free Groq plan allows
+# 100 requests a day, and this uses 10 to 20 of them.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - backend/eval/run_sql_eval.py
-      - backend/app/agents/sql_query_agent.py
-      - backend/app/prompts/sql_query.py
-      - .github/workflows/sql-eval.yml
 
 permissions:
   contents: read

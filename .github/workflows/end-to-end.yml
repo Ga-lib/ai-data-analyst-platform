@@ -2,12 +2,9 @@ name: End to end
 
 # Builds the real Docker image and uses it like a visitor, with the real Groq model and a
 # throwaway Firestore emulator. Needs the repository secret GROQ_API_KEY.
+# Started by hand only, to save the free daily Groq requests.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - backend/eval/smoke_test.py
-      - .github/workflows/end-to-end.yml
 
 permissions:
   contents: read

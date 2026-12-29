@@ -37,6 +37,10 @@ def main(base: str) -> None:
     check("upload a CSV", upload.status_code == 201 and upload.json()["row_count"] == len(df))
     url = f"/datasets/{upload.json()['id']}"
 
+    ask = {"question": "How many rows are there?"}
+    check("another user is refused", http.post(f"{url}/ask-sql", headers=stranger, json=ask).status_code == 403)
+    check("no login is refused", http.post(f"{url}/ask-sql", json=ask).status_code in (401, 403))
+
     questions = [
         ("How many rows are there?", [(len(df),)], None),
         ("Show the total revenue for each city.", list(df.groupby("City")["Revenue (BDT)"].sum().items()), "bar"),
@@ -46,6 +50,8 @@ def main(base: str) -> None:
     for question, expected, chart in questions:
         reply = http.post(f"{url}/ask-sql", headers=me, json={"question": question})
         body = reply.json()
+        if reply.status_code == 502:
+            sys.exit(f"Stopped: {body['detail']}")
         ok = (reply.status_code == 200 and matches(expected, body["result"]) and bool(body["sql"])
               and bool(body["explanation"]) and (body["chart"] or {}).get("type") == chart)
         check(f"SQL: {question}", ok, body)
@@ -57,10 +63,6 @@ def main(base: str) -> None:
     chat = http.post(f"{url}/ask", headers=me, json={"question": "How many rows are there?"})
     check("the old chat still answers", chat.status_code == 200 and str(len(df)) in str(chat.json()["result"]),
           chat.json().get("answer"))
-
-    ask = {"question": "How many rows are there?"}
-    check("another user is refused", http.post(f"{url}/ask-sql", headers=stranger, json=ask).status_code == 403)
-    check("no login is refused", http.post(f"{url}/ask-sql", json=ask).status_code in (401, 403))
 
     print(f"\nSmoke test: {'all passed' if not failed else f'{len(failed)} failed'}")
     sys.exit(bool(failed))

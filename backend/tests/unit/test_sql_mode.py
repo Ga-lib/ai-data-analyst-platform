@@ -1,17 +1,19 @@
 """The whole "Ask in SQL" request, with a stand-in for the language model."""
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from groq import RateLimitError
 
-from app.agents import nl_query_agent, sql_query_agent
+from app.agents import sql_query_agent
 from app.api.v1 import chat, sql
 from app.api.v1.deps import get_current_user
-from app.utils.sql_chart import choose_chart
+from app.utils.sql_chart import choose_chart, describe_result
 
 COLUMNS = [{"name": "city", "detected_type": "categorical"}, {"name": "sales", "detected_type": "numerical"}]
-SQL = '```sql\nSELECT "city", SUM("sales") AS total FROM data GROUP BY "city" ORDER BY total DESC\n```'
+SQL = 'This adds up the sales of each city.\n\n```sql\nSELECT "city", SUM("sales") AS total FROM data GROUP BY "city" ORDER BY total DESC\n```'
 
 
 @pytest.fixture
@@ -32,7 +34,6 @@ def app(monkeypatch, tmp_path):
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
     monkeypatch.setattr(sql_query_agent, "get_groq_client", lambda: client)
-    monkeypatch.setattr(nl_query_agent, "get_groq_client", lambda: client)
 
     api = FastAPI()
     api.include_router(sql.router)
@@ -46,16 +47,18 @@ def ask(app, question="Sales by city?", dataset="d1"):
 
 
 def test_returns_sql_explanation_table_and_chart(app):
-    app.replies += [SQL, "Dhaka sold the most, with 30."]
+    app.replies += [SQL]
     body = ask(app).json()
     assert body["answered"] and body["sql"].startswith("SELECT")
-    assert body["explanation"] == "Dhaka sold the most, with 30."
+    assert body["explanation"] == (
+        "This adds up the sales of each city. 2 rows. Highest total: 30 (Dhaka). Lowest: 5 (Sylhet)."
+    )
     assert body["result"]["rows"] == [{"city": "Dhaka", "total": 30}, {"city": "Sylhet", "total": 5}]
     assert body["chart"] == {"type": "bar", "types": ["bar", "line"], "x": "city", "y": ["total"]}
 
 
 def test_a_failed_query_is_corrected_once(app):
-    app.replies += ['SELECT "town" FROM data', SQL, "Done."]
+    app.replies += ['SELECT "town" FROM data', SQL]
     assert ask(app).json()["answered"]
     assert "It failed with" in app.prompts[1] and "town" in app.prompts[1]
 
@@ -73,10 +76,17 @@ def test_question_the_data_cannot_answer(app):
     assert not body["answered"] and body["sql"] is None
 
 
-def test_result_is_kept_when_the_explanation_fails(app):
-    app.replies += [SQL, RuntimeError("rate limit")]
-    body = ask(app).json()
-    assert body["answered"] and body["result"]["rows"]
+def test_one_question_uses_one_ai_request(app):
+    app.replies += [SQL]
+    ask(app)
+    assert len(app.prompts) == 1
+
+
+def test_a_used_up_limit_is_explained(app):
+    response = httpx.Response(429, request=httpx.Request("POST", "https://example.com"))
+    app.replies += [RateLimitError("limit", response=response, body=None)]
+    reply = ask(app)
+    assert reply.status_code == 502 and "limit is used up" in reply.json()["detail"]
 
 
 def test_ai_failure_is_a_502(app):
@@ -107,3 +117,23 @@ def test_login_is_required(app):
 def test_chart_choice(columns, rows, expected):
     chart = choose_chart(columns, rows)
     assert (chart and chart["type"]) == expected
+
+
+@pytest.mark.parametrize("rows, truncated, expected", [
+    ([], False, "The query ran, but no rows matched."),
+    ([{"x": "a", "n": 1234.5}], False, "Result: x = a, n = 1,234.5."),
+    # The case the model got wrong: the lowest value is in the last month.
+    ([{"x": "2026-10", "n": 15680}, {"x": "2026-11", "n": 14510}, {"x": "2026-12", "n": 12280}], False,
+     "3 rows. Highest n: 15,680 (2026-10). Lowest: 12,280 (2026-12)."),
+    ([{"x": "a", "n": 2}, {"x": "b", "n": 2}, {"x": None, "n": 1}], False,
+     "3 rows. Highest n: 2 (b and 1 more). Lowest: 1 (empty)."),
+    ([{"x": "a", "n": 2}, {"x": "b", "n": 2}], False, "2 rows. n is 2 in every row that has a value."),
+    ([{"x": "a", "n": 2}, {"x": "b", "n": 3}], True, "There are more rows than this. Only the first 2 are shown."),
+])
+def test_numbers_in_words(rows, truncated, expected):
+    chart = choose_chart(["x", "n"], rows)
+    assert describe_result(["x", "n"], rows, truncated, chart) == expected
+
+
+def test_a_year_has_no_comma():
+    assert describe_result(["Year", "n"], [{"Year": 2026, "n": 2026}], False, None) == "Result: Year = 2026, n = 2,026."

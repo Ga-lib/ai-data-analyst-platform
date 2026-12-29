@@ -52,7 +52,7 @@ POST /datasets/{id}/ask
 POST /datasets/{id}/ask-sql
    your file -> its own temporary SQLite database (deleted after the request)
    LLM writes SQL -> parsed and checked -> read-only run (5 s and 100 row limits)
-   -> table + chart from the real rows -> LLM explains it
+   -> table, chart and key numbers from the real rows
 ```
 
 More detail: [docs/architecture.md](docs/architecture.md) and [docs/database-schema.md](docs/database-schema.md).
@@ -88,7 +88,7 @@ The planted outliers are large and the forecast data is regular, so real data wi
 |---|---|
 | Ask in SQL, 29 December 2026, `openai/gpt-oss-120b` | **10 of 10 correct**, all on the first try, median 0.6 s to write and run the query |
 
-This is one run on ten questions and one clean table, so it shows that the mode works, not that it is always right. Real files with unclear column names will score lower. The queries it wrote are in [backend/eval/sql_eval_result.json](backend/eval/sql_eval_result.json).
+The prompt was shortened after this run, so the score belongs to the version before it. This is one run on ten questions and one clean table, so it shows that the mode works, not that it is always right. Real files with unclear column names will score lower. The queries it wrote are in [backend/eval/sql_eval_result.json](backend/eval/sql_eval_result.json).
 
 ## What failed and how it was fixed
 
@@ -174,8 +174,9 @@ See `backend/.env.example` for every variable. The main ones: `FIREBASE_CREDENTI
 ## Known limits
 
 - Uploads default to local disk. For hosting, set `STORAGE_BACKEND=s3` to use any S3-compatible bucket.
-- The AI sees column names and the first 3 rows of a dataset to write code or SQL, and the result of each query to explain it. Do not upload sensitive data.
+- The AI sees column names and the first 3 rows of a dataset to write code or SQL. In the chat it also sees the result, to explain it. Do not upload sensitive data.
 - "Ask in SQL" answers are not saved to the chat history, and each question stands alone.
+- The free Groq plan allows 100 requests a day, so a busy day can use up the AI features until the next one.
 - Outlier checks need at least 8 rows.
 - Forecasts need a date column and at least 8 time periods. They are projections from past data only.
 

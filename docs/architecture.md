@@ -45,7 +45,7 @@ Every node is wrapped by `with_log`, which records start, end, duration and fail
 4. `SqlSandbox` runs it on a read-only connection with a time limit, a row limit and an authorizer that only allows reading.
 5. If the query fails, there is one retry that includes the error message.
 6. `choose_chart` picks a bar, line or scatter chart from the returned rows with plain rules. The browser draws it from the same rows as the table.
-7. The LLM explains the result. The temporary database is deleted.
+7. The explanation joins two parts: the LLM says what the query calculates, and `describe_result` writes the key numbers from the rows. The temporary database is deleted.
 
 ## Design decisions
 
