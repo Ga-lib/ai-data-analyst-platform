@@ -177,6 +177,30 @@ export interface AskResponse {
   result: AskResultData | null;
 }
 
+export type SqlChartKind = "bar" | "line" | "scatter";
+
+export interface SqlResultData {
+  columns: string[];
+  rows: Record<string, string | number | boolean | null>[];
+  truncated: boolean;
+}
+
+export interface SqlChartSpec {
+  type: SqlChartKind;
+  types: SqlChartKind[];
+  x: string;
+  y: string[];
+}
+
+export interface AskSqlResponse {
+  answered: boolean;
+  sql: string | null;
+  explanation: string;
+  result: SqlResultData | null;
+  chart: SqlChartSpec | null;
+  error: string | null;
+}
+
 /* ---------- Calls ---------- */
 
 export const api = {
@@ -212,6 +236,12 @@ export const api = {
     request<AskResponse>(`/datasets/${datasetId}/ask`, {
       method: "POST",
       body: JSON.stringify({ question, conversation_id: conversationId }),
+    }),
+
+  askSql: (datasetId: string, question: string) =>
+    request<AskSqlResponse>(`/datasets/${datasetId}/ask-sql`, {
+      method: "POST",
+      body: JSON.stringify({ question }),
     }),
 
   // The report needs the login token, so a plain link will not work: fetch it, then save it.

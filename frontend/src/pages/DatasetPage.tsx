@@ -8,11 +8,12 @@ import Card from "../components/Card";
 import ChartGrid from "../components/ChartGrid";
 import ChatPanel from "../components/ChatPanel";
 import RichText from "../components/RichText";
+import SqlPanel from "../components/SqlPanel";
 import InsightsList from "../components/InsightsList";
 import StatsTable from "../components/StatsTable";
 import { api, type Analysis, type DatasetItem } from "../lib/api";
 
-type Tab = "analysis" | "ask";
+type Tab = "analysis" | "ask" | "sql";
 
 export default function DatasetPage() {
   const { id = "" } = useParams();
@@ -113,6 +114,9 @@ export default function DatasetPage() {
             <button className={tabClass("ask")} onClick={() => setTab("ask")}>
               Ask your data
             </button>
+            <button className={tabClass("sql")} onClick={() => setTab("sql")}>
+              Ask in SQL
+            </button>
           </div>
 
           {error && <p className="mt-6 text-red-400">{error}</p>}
@@ -120,6 +124,12 @@ export default function DatasetPage() {
           {tab === "ask" && (
             <div className="mt-6">
               <ChatPanel datasetId={id} />
+            </div>
+          )}
+
+          {tab === "sql" && (
+            <div className="mt-6">
+              <SqlPanel datasetId={id} />
             </div>
           )}
 
