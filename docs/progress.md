@@ -3,7 +3,8 @@
 ## Done
 - Upload, 7-step analysis, forecasting, PDF reports, chat with pandas code
 - "Ask in SQL": question in plain English, answer as SQL, explanation, table and interactive chart
-- SQL eval with ten questions checked by pandas: 10 of 10 on 29 December 2026
+- SQL eval with ten questions checked by pandas: 10 of 10 on 30 December 2026
+- End-to-end check with the real image and model
 
 ## Next
 - A harder SQL eval: several messy files, unclear column names, questions that cannot be answered

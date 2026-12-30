@@ -86,9 +86,11 @@ The planted outliers are large and the forecast data is regular, so real data wi
 
 | Part | Result |
 |---|---|
-| Ask in SQL, 29 December 2026, `openai/gpt-oss-120b` | **10 of 10 correct**, all on the first try, median 0.6 s to write and run the query |
+| Ask in SQL, 30 December 2026, `openai/gpt-oss-120b` | **10 of 10 correct**, all on the first try, median 0.5 s to write and run the query |
 
-The prompt was shortened after this run, so the score belongs to the version before it. This is one run on ten questions and one clean table, so it shows that the mode works, not that it is always right. Real files with unclear column names will score lower. The queries it wrote are in [backend/eval/sql_eval_result.json](backend/eval/sql_eval_result.json).
+The "End to end" workflow also builds the real Docker image, registers, uploads a file and asks questions. It passed on the same day.
+
+This is one run on ten questions and one clean table, so it shows that the mode works, not that it is always right. Real files with unclear column names will score lower. The queries it wrote are in [backend/eval/sql_eval_result.json](backend/eval/sql_eval_result.json).
 
 ## What failed and how it was fixed
 
