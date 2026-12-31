@@ -33,6 +33,10 @@ The key design rule: **all numbers are computed with pandas, never by the AI.** 
 |---|---|
 | ![Charts](docs/screenshots/charts.jpg) | ![Chat](docs/screenshots/chat.jpg) |
 
+**Ask in SQL**
+
+<img src="docs/screenshots/ask-in-sql.jpg" alt="Ask in SQL: the explanation, the query and a bar chart" width="600">
+
 ## Architecture
 
 ```
